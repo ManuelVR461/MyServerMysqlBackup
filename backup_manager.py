@@ -10,10 +10,13 @@ import threading
 import json
 import os
 import subprocess
-from datetime import datetime
+from datetime import datetime, time
 from pathlib import Path
 from encryption_manager import EncryptionManager
 from logger import backup_logger
+from scheduled_tasks_window import ScheduledTasksWindow
+import schedule
+import time as time_module
 
 
 class ServerFormDialog(ctk.CTkToplevel):
@@ -494,6 +497,9 @@ class BackupManagerApp(ctk.CTk):
         self.server_frames = []
         self.encryption_manager = None
         self.config_file = "servidores.json"
+        self.scheduled_tasks = []
+        self.scheduler_running = False
+        self.scheduled_tasks_file = "scheduled_tasks.json"
         
         # Configurar grid
         self.grid_columnconfigure(0, weight=1)
@@ -507,6 +513,9 @@ class BackupManagerApp(ctk.CTk):
         # Cargar configuración si existe
         if os.path.exists(self.config_file):
             self.prompt_password_and_load()
+        
+        # Cargar tareas programadas
+        self.load_scheduled_tasks()
     
     def create_header(self):
         """Crea el encabezado de la aplicación"""
@@ -514,13 +523,30 @@ class BackupManagerApp(ctk.CTk):
         header_frame.grid(row=0, column=0, padx=20, pady=20, sticky="ew")
         header_frame.grid_columnconfigure(1, weight=1)
         
+        # Título y reloj en la misma fila
+        title_clock_frame = ctk.CTkFrame(header_frame, fg_color="transparent")
+        title_clock_frame.grid(row=0, column=0, columnspan=5, pady=(0, 10), sticky="ew")
+        title_clock_frame.grid_columnconfigure(1, weight=1)
+        
         # Título
         title = ctk.CTkLabel(
-            header_frame,
+            title_clock_frame,
             text="🗄️ Gestor de Respaldos MySQL",
             font=ctk.CTkFont(size=24, weight="bold")
         )
-        title.grid(row=0, column=0, columnspan=3, pady=(0, 10))
+        title.pack(side="left", padx=10)
+        
+        # Reloj digital
+        self.clock_label = ctk.CTkLabel(
+            title_clock_frame,
+            text="",
+            font=ctk.CTkFont(size=20, weight="bold"),
+            text_color=("#1f6aa5", "#4a9eff")
+        )
+        self.clock_label.pack(side="right", padx=10)
+        
+        # Iniciar actualización del reloj
+        self.update_clock()
         
         # Botones superiores
         btn_load = ctk.CTkButton(
@@ -566,6 +592,16 @@ class BackupManagerApp(ctk.CTk):
             hover_color="darkorange"
         )
         btn_view_logs.grid(row=1, column=4, padx=5)
+        
+        btn_schedule = ctk.CTkButton(
+            header_frame,
+            text="⏰ Tareas Programadas",
+            command=self.manage_scheduled_tasks,
+            width=160,
+            fg_color="purple",
+            hover_color="darkviolet"
+        )
+        btn_schedule.grid(row=1, column=5, padx=5)
     
     def create_server_list(self):
         """Crea el área de lista de servidores con scroll"""
@@ -798,6 +834,77 @@ class BackupManagerApp(ctk.CTk):
                 text_widget.insert("end", "".join(recent_lines))
         except Exception as e:
             text_widget.insert("1.0", f"Error al cargar logs: {e}")
+    
+    def update_clock(self):
+        """Actualiza el reloj digital cada segundo"""
+        now = datetime.now()
+        time_string = now.strftime("%H:%M:%S")
+        date_string = now.strftime("%d/%m/%Y")
+        self.clock_label.configure(text=f"🕒 {time_string} | {date_string}")
+        
+        # Actualizar cada segundo
+        self.after(1000, self.update_clock)
+    
+    def manage_scheduled_tasks(self):
+        """Abre la ventana de gestión de tareas programadas"""
+        ScheduledTasksWindow(self)
+    
+    def load_scheduled_tasks(self):
+        """Carga las tareas programadas desde el archivo"""
+        if os.path.exists(self.scheduled_tasks_file):
+            try:
+                with open(self.scheduled_tasks_file, 'r', encoding='utf-8') as f:
+                    self.scheduled_tasks = json.load(f)
+                self.setup_scheduler()
+            except Exception as e:
+                print(f"Error al cargar tareas programadas: {e}")
+    
+    def save_scheduled_tasks(self):
+        """Guarda las tareas programadas en el archivo"""
+        try:
+            with open(self.scheduled_tasks_file, 'w', encoding='utf-8') as f:
+                json.dump(self.scheduled_tasks, f, indent=2)
+        except Exception as e:
+            messagebox.showerror("Error", f"Error al guardar tareas programadas:\n{e}")
+    
+    def setup_scheduler(self):
+        """Configura el scheduler con las tareas programadas"""
+        # Limpiar tareas anteriores
+        schedule.clear()
+        
+        # Configurar cada tarea
+        for task in self.scheduled_tasks:
+            if task.get('enabled', True):
+                time_str = task['time']
+                server_names = task['servers']
+                
+                # Programar tarea
+                schedule.every().day.at(time_str).do(
+                    self.run_scheduled_backup, server_names
+                )
+        
+        # Iniciar scheduler si no está corriendo
+        if not self.scheduler_running:
+            self.scheduler_running = True
+            self.run_scheduler()
+    
+    def run_scheduler(self):
+        """Ejecuta el scheduler en un thread separado"""
+        def scheduler_loop():
+            while self.scheduler_running:
+                schedule.run_pending()
+                time_module.sleep(1)
+        
+        thread = threading.Thread(target=scheduler_loop, daemon=True)
+        thread.start()
+    
+    def run_scheduled_backup(self, server_names):
+        """Ejecuta respaldo programado para los servidores especificados"""
+        backup_logger.log_info("SCHEDULER", f"Ejecutando respaldo programado para: {', '.join(server_names)}")
+        
+        for frame in self.server_frames:
+            if frame.server_config['name'] in server_names and frame.enabled_var.get():
+                self.after(0, lambda f=frame: self.backup_server(f))
     
     def load_server_frames(self):
         """Carga los frames de servidores"""

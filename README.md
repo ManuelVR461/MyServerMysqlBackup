@@ -1,6 +1,6 @@
 # 🗄️ Gestor de Respaldos MySQL - Interfaz Gráfica
 
-Sistema moderno de respaldos MySQL con interfaz gráfica, múltiples servidores, encriptación de credenciales y seguimiento en tiempo real.
+Sistema moderno de respaldos MySQL con interfaz gráfica, múltiples servidores, encriptación de credenciales, seguimiento en tiempo real, tareas programadas y sistema de logs.
 
 ## 📋 Características
 
@@ -11,7 +11,11 @@ Sistema moderno de respaldos MySQL con interfaz gráfica, múltiples servidores,
 💾 **Compresión 7z**: Máxima compresión de respaldos  
 🕒 **Historial**: Muestra fecha y tamaño del último respaldo  
 ⚙️ **Configurable**: Cada servidor con su propia configuración  
-🧹 **Auto-limpieza**: Elimina respaldos antiguos automáticamente
+🧹 **Auto-limpieza**: Elimina respaldos antiguos automáticamente  
+⏰ **Tareas Programadas**: Respaldos automáticos a horas específicas  
+📋 **Sistema de Logs**: Registro completo de errores y eventos  
+🕐 **Reloj en Tiempo Real**: Visualiza hora y fecha del sistema  
+✏️ **Gestión Completa**: Agregar, editar, duplicar y eliminar servidores desde la GUI
 
 ## 🚀 Instalación
 
@@ -24,16 +28,25 @@ Sistema moderno de respaldos MySQL con interfaz gráfica, múltiples servidores,
 - ✅ customtkinter
 - ✅ cryptography
 - ✅ pillow
+- ✅ schedule
 
 ## 📁 Estructura del Proyecto
 
 ```
 myserversbackup/
-├── backup_manager.py          # Aplicación principal con GUI
-├── encryption_manager.py      # Módulo de encriptación
-├── crear_config.py           # Script para crear configuración inicial
-├── backup_mysql_remoto.py    # Script original de respaldo (referencia)
-└── servidores.json           # Configuración encriptada (se crea)
+├── backup_manager.py             # Aplicación principal con GUI
+├── encryption_manager.py         # Módulo de encriptación
+├── logger.py                     # Sistema de logging
+├── scheduled_tasks_window.py    # Ventana de tareas programadas
+├── crear_config.py              # Script para crear configuración inicial
+├── backup_mysql_remoto.py       # Script original de respaldo (referencia)
+├── servidores.json              # Configuración encriptada (se crea)
+├── scheduled_tasks.json         # Tareas programadas (se crea)
+└── logs/                        # Carpeta de logs (se crea automáticamente)
+    ├── errors.log               # Log de errores
+    ├── backup_info.log          # Log de información
+    └── Nombre_Servidor/         # Logs por servidor
+        └── 2026-01.log          # Logs mensuales
 ```
 
 ## 🎯 Uso Rápido
@@ -81,40 +94,48 @@ python backup_manager.py
 ### Ventana Principal
 
 ```
-┌─────────────────────────────────────────────────────┐
-│        🗄️ Gestor de Respaldos MySQL                │
-├─────────────────────────────────────────────────────┤
-│  [Cargar Config] [Nueva Config] [Actualizar]       │
-├─────────────────────────────────────────────────────┤
-│  Servidores Configurados                            │
-│  ┌───────────────────────────────────────────────┐ │
-│  │ ☑ Servidor Producción         [Respaldar]    │ │
-│  │   192.168.1.100:3306                          │ │
-│  │   ████████████░░░░░░░░ 65%                    │ │
-│  │   Estado: Comprimiendo...                     │ │
-│  │   Último: 01/01/2026 14:30 (523.4 MB)        │ │
-│  ├───────────────────────────────────────────────┤ │
-│  │ ☑ Servidor Desarrollo         [Respaldar]    │ │
-│  │   localhost:3306                              │ │
-│  │   ████████████████████ 100%                   │ │
-│  │   Estado: ✅ Completado                       │ │
-│  │   Último: 01/01/2026 12:15 (145.2 MB)        │ │
-│  └───────────────────────────────────────────────┘ │
-├─────────────────────────────────────────────────────┤
-│  [🚀 Respaldar Todos los Servidores]               │
-└─────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│  🗄️ Gestor de Respaldos MySQL    🕒 15:30:45 | 02/01/2026      │
+├─────────────────────────────────────────────────────────────────┤
+│  [Cargar Config] [Nueva Config] [➕ Agregar Servidor]          │
+│  [Actualizar] [📋 Ver Logs] [⏰ Tareas Programadas]            │
+├─────────────────────────────────────────────────────────────────┤
+│  Servidores Configurados                                        │
+│  ┌───────────────────────────────────────────────────────────┐ │
+│  │ ☑ Servidor Producción    [📋][✏️][🗑️][Respaldar]        │ │
+│  │   192.168.1.100:3306                                      │ │
+│  │   ████████████░░░░░░░░ 65%                                │ │
+│  │   Estado: Comprimiendo...                                 │ │
+│  │   Último: 01/01/2026 14:30 (523.4 MB)                    │ │
+│  ├───────────────────────────────────────────────────────────┤ │
+│  │ ☑ Servidor Desarrollo    [📋][✏️][🗑️][Respaldar]        │ │
+│  │   localhost:3306                                          │ │
+│  │   ████████████████████ 100%                               │ │
+│  │   Estado: ✅ Completado                                   │ │
+│  │   Último: 01/01/2026 12:15 (145.2 MB)                    │ │
+│  └───────────────────────────────────────────────────────────┘ │
+├─────────────────────────────────────────────────────────────────┤
+│  [🚀 Respaldar Todos los Servidores]                           │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
 ### Funciones
 
-#### Botones Superiores
+#### Encabezado
+- **Reloj Digital**: Hora y fecha en tiempo real (actualización cada segundo)
 - **Cargar Config**: Cargar archivo JSON diferente
 - **Nueva Config**: Instrucciones para crear nueva configuración
+- **➕ Agregar Servidor**: Abrir formulario para agregar nuevo servidor
 - **Actualizar**: Refrescar información de últimos respaldos
+- **📋 Ver Logs**: Ver logs de errores y eventos
+- **⏰ Tareas Programadas**: Configurar respaldos automáticos
 
 #### Por Cada Servidor
 - **Checkbox**: Habilitar/deshabilitar servidor
 - **Nombre y Host**: Información del servidor
+- **📋 Duplicar**: Crear copia del servidor para configuración rápida
+- **✏️ Editar**: Modificar configuración del servidor
+- **🗑️ Eliminar**: Eliminar servidor con confirmación
 - **Barra de Progreso**: Progreso del respaldo en tiempo real
 - **Estado**: Mensaje de estado actual
 - **Último Respaldo**: Fecha y tamaño del último respaldo
@@ -138,6 +159,147 @@ La contraseña maestra se usa para:
 - Encriptar credenciales al guardar
 - Desencriptar credenciales al cargar
 - **¡IMPORTANTE!**: Si la pierdes, no podrás acceder a las credenciales
+
+## ⏰ Tareas Programadas
+
+### Configurar Respaldos Automáticos
+
+1. **Abrir Ventana de Tareas**
+   - Click en **"⏰ Tareas Programadas"** (botón morado)
+
+2. **Crear Nueva Tarea**
+   - Click en **"➕ Nueva Tarea"**
+   - Configurar hora (formato 24h):
+     - Hora: `02` (0-23)
+     - Minutos: `30` (0-59)
+     - Ejemplo: `02:30` = 2:30 AM, `14:30` = 2:30 PM
+   - Seleccionar servidores a respaldar
+   - Marcar **"Tarea habilitada"**
+   - Click en **"Guardar"**
+
+3. **Gestión de Tareas**
+   - ✏️ Editar: Modificar hora o servidores
+   - 🗑️ Eliminar: Eliminar tarea (con confirmación)
+   - ☑️ Checkbox: Habilitar/deshabilitar sin eliminar
+
+### Características del Scheduler
+
+- ✅ Verifica la hora cada segundo
+- ✅ Ejecuta respaldos automáticamente a la hora programada
+- ✅ Funciona 24/7 mientras la app esté abierta
+- ✅ Registra eventos en logs
+- ✅ Solo respalda servidores habilitados
+- ✅ Múltiples tareas diferentes
+- ✅ Se guardan automáticamente en `scheduled_tasks.json`
+
+### Ejemplo de Uso
+
+**Respaldo diario a las 2:00 AM:**
+```
+Hora: 02:00
+Servidores: ☑️ Producción, ☑️ Desarrollo
+Habilitado: ☑️
+```
+
+**Respaldo cada 12 horas:**
+- Tarea 1: `02:00` - Todos los servidores
+- Tarea 2: `14:00` - Todos los servidores
+
+## 📋 Sistema de Logs
+
+### Estructura de Logs
+
+```
+logs/
+├── errors.log              # Todos los errores
+├── backup_info.log         # Información general
+└── Servidor_Produccion/    # Logs por servidor
+    └── 2026-01.log         # Log mensual
+```
+
+### Tipos de Logs
+
+**Errores Categorizados:**
+- `REQUISITOS` - Faltan herramientas (mysqldump, 7-Zip)
+- `DIRECTORIO` - No se puede crear carpeta
+- `MYSQLDUMP` - Error en exportación
+- `MYSQLDUMP_EXEC` - Error de ejecución de mysqldump
+- `COMPRESIÓN` - Error en 7-Zip
+- `GENERAL` - Errores generales
+
+**Información:**
+- ✅ Respaldos exitosos con tamaño
+- ⚠️ Advertencias
+- ℹ️ Eventos informativos
+
+### Ver Logs
+
+1. **Desde la Interfaz**
+   - Click en **"📋 Ver Logs"** (botón naranja)
+   - Tab **"Errores Recientes"**: Últimos 50 errores
+   - Tab **"Información General"**: Últimas 100 entradas
+   - Botón **"🔄 Actualizar"**: Recargar logs
+   - Botón **"📁 Abrir Carpeta Logs"**: Abrir explorador
+
+2. **Manualmente**
+   - Navegar a la carpeta `logs/`
+   - Abrir con editor de texto
+
+### Ejemplo de Log de Error
+
+```
+2026-01-02 15:30:45 | ERROR | [Servidor Producción] MYSQLDUMP_EXEC: Access denied for user 'root'@'localhost' | Detalles: Host: localhost:3306, DB: --all-databases
+```
+
+## ✏️ Gestión de Servidores
+
+### Agregar Nuevo Servidor
+
+1. Click en **"➕ Agregar Servidor"** (botón verde)
+2. Llenar formulario:
+   - Nombre del servidor
+   - Host (IP o dominio)
+   - Puerto (3306)
+   - Usuario MySQL
+   - Contraseña MySQL
+   - Bases de datos (`--all-databases` o específicas)
+   - Directorio de respaldo
+   - Ruta de mysqldump.exe (botón 📁 para buscar)
+   - Ruta de 7z.exe (botón 📁 para buscar)
+   - Opciones: eliminar SQL, días de retención
+   - Estado habilitado
+3. Click en **"Guardar"**
+
+### Editar Servidor
+
+1. Click en **✏️** en el servidor deseado
+2. Modificar campos necesarios
+3. Click en **"Guardar"**
+4. Los cambios se guardan automáticamente encriptados
+
+### Duplicar Servidor
+
+1. Click en **📋** en el servidor a duplicar
+2. Se abre formulario con todos los datos copiados
+3. El nombre tendrá "(Copia)" agregado
+4. Modificar solo lo necesario (ej: host, directorio)
+5. Click en **"Guardar"**
+
+**Ventaja:** Configura 5 servidores similares en minutos
+
+### Eliminar Servidor
+
+1. Click en **🗑️** en el servidor deseado
+2. Confirmar eliminación
+3. El servidor se elimina de la configuración
+
+## 🕐 Reloj en Tiempo Real
+
+- Ubicado en la esquina superior derecha
+- Formato: `🕒 15:30:45 | 02/01/2026`
+- Actualización: Cada segundo
+- Color: Azul destacado
+- Útil para verificar hora de tareas programadas
 
 ## 📊 Proceso de Respaldo
 
@@ -259,6 +421,7 @@ Para conservar todos los respaldos:
 customtkinter>=5.0.0
 cryptography>=41.0.0
 pillow>=10.0.0
+schedule>=1.2.0
 ```
 
 ## 🐛 Solución de Problemas
@@ -290,24 +453,45 @@ Instala 7-Zip o actualiza la ruta:
 - Revisa las credenciales MySQL
 - Verifica firewall/reglas de red
 
+### "Unknown table 'COLUMN_STATISTICS' in information_schema"
+
+✅ **Ya solucionado** - La aplicación incluye `--column-statistics=0` para compatibilidad con MySQL 5.7 y versiones anteriores.
+
 ### Los respaldos son muy grandes
 
 - Usa compresión 7z (ya está activa)
 - Considera respaldar solo bases específicas
 - Activa `delete_sql_after_compress: true`
 
+### Las tareas programadas no se ejecutan
+
+- La aplicación debe estar abierta y en ejecución
+- Verifica que la tarea esté habilitada (☑️)
+- Revisa que los servidores estén habilitados
+- Consulta los logs para ver si hay errores
+
+### Ver logs de errores
+
+1. Click en **"📋 Ver Logs"**
+2. Revisar tab **"Errores Recientes"**
+3. Los logs incluyen detalles completos del error
+
 ## 📈 Mejoras Futuras
 
 Posibles mejoras a implementar:
 
-- [ ] Programación automática (cron/tareas programadas)
+- [x] Tareas programadas automáticas ✅
+- [x] Sistema completo de logs ✅
+- [x] Agregar/Editar/Duplicar/Eliminar servidores desde GUI ✅
+- [x] Reloj en tiempo real ✅
 - [ ] Notificaciones por email
 - [ ] Respaldos incrementales
 - [ ] Compresión paralela de múltiples servidores
 - [ ] Exportación a almacenamiento en la nube
-- [ ] Logs detallados
 - [ ] Restauración desde la interfaz
 - [ ] Validación de respaldos
+- [ ] Estadísticas y gráficas de respaldos
+- [ ] Exportar/Importar configuraciones
 
 ## 📄 Licencia
 

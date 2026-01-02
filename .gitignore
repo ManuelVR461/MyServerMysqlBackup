@@ -1,6 +1,9 @@
 # Archivo de configuración con credenciales encriptadas
 servidores.json
 
+# Tareas programadas
+scheduled_tasks.json
+
 # Carpeta de logs
 logs/
 *.log
